@@ -29,19 +29,32 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run shared KMP unit tests
-        run: ./gradlew :shared:iosSimulatorArm64Test :app:testDebugUnitTest
+        run: ./gradlew :shared:iosSimulatorArm64Test :app:testDebugUnitTest --no-configuration-cache
+
+      - name: Build iOS Release Kotlin framework
+        run: ./gradlew :shared:linkReleaseFrameworkIosArm64 -Dorg.gradle.jvmargs="-Xmx4096m -Dfile.encoding=UTF-8" --no-configuration-cache --stacktrace
 
       - name: Archive iOS app (unsigned)
         run: |
+          set -o pipefail
           xcodebuild archive \
             -project iosApp/AttendTrack.xcodeproj \
             -scheme AttendTrack \
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/AttendTrack.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Upload Xcode log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
 
       - name: Package AttendTrack.ipa
         run: |
