@@ -7,6 +7,9 @@ on:
       - main
       - master
 
+permissions:
+  contents: write
+
 jobs:
   build-ios-ipa:
     name: Build AttendTrack (.ipa)
@@ -70,3 +73,17 @@ jobs:
           name: AttendTrack-iOS-ipa
           path: build/ipa/AttendTrack.ipa
           if-no-files-found: error
+
+      - name: Publish AttendTrack.ipa to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="ios-build-${{ github.run_number }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/ipa/AttendTrack.ipa --clobber
+          else
+            gh release create "$TAG" build/ipa/AttendTrack.ipa \
+              --title "AttendTrack iOS ($TAG)" \
+              --notes "Unsigned iOS IPA built from commit ${{ github.sha }}" \
+              --latest
+          fi
